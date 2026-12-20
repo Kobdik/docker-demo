@@ -1,0 +1,51 @@
+---
+- name: Запустить nginx с готовыми конфигом и html
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: true
+
+  vars:
+    nginx_root: /opt/nginx
+    ansible_python_interpreter: /usr/bin/python3
+
+  tasks:
+    - name: Создать постоянные каталоги для html и conf.d
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ nginx_root }}/html"
+        - "{{ nginx_root }}/conf.d"
+
+    - name: Скопировать index.html
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/index.html"
+        dest: "{{ nginx_root }}/html/index.html"
+        mode: "0644"
+
+    - name: Скопировать default.conf
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/default.conf"
+        dest: "{{ nginx_root }}/conf.d/default.conf"
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Запустить контейнер nginx
+      community.docker.docker_container:
+        name: nginx-custom
+        image: nginx:1.25
+        state: started
+        restart_policy: unless-stopped
+        ports:
+          - "8081:80"
+        volumes:
+          - "{{ nginx_root }}/html:/usr/share/nginx/html:ro"
+          - "{{ nginx_root }}/conf.d:/etc/nginx/conf.d:ro"
+
+  handlers:
+    - name: Reload nginx
+      community.docker.docker_container_exec:
+        container: nginx-custom
+        command: nginx -s reload
