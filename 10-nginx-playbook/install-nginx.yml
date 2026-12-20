@@ -1,0 +1,27 @@
+---
+- name: Запустить nginx с готовыми конфигом и html
+  hosts: demo
+  become: true
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+  tasks:
+    - name: Скопировать index.html и default.conf на гостевую машину
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/{{ item }}"
+        dest: /tmp/nginx/
+        mode: "0644"
+      loop:
+        - index.html
+        - default.conf
+
+    - name: Запустить контейнер nginx
+      community.docker.docker_container:
+        name: nginx-custom
+        image: nginx:1.25
+        state: started
+        restart_policy: unless-stopped
+        ports:
+          - "8081:80"
+        volumes:
+          - /tmp/nginx/index.html:/usr/share/nginx/html/index.html:ro
+          - /tmp/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
